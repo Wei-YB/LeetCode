@@ -1,0 +1,42 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "cpp: configure",
+      "type": "process",
+      "command": "C:/msys64/ucrt64/bin/cmake.exe",
+      "args": ["--preset", "default"],
+      "options": { "cwd": "${workspaceFolder}/cpp" },
+      "presentation": { "reveal": "silent" },
+      "problemMatcher": []
+    },
+    {
+      "label": "cpp: build current file",
+      "type": "process",
+      "command": "C:/msys64/ucrt64/bin/cmake.exe",
+      "args": ["--build", "--preset", "default", "--target", "${fileBasenameNoExtension}"],
+      "options": { "cwd": "${workspaceFolder}/cpp" },
+      "dependsOn": "cpp: configure",
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": "$gcc"
+    },
+    {
+      "label": "LeetCode: submit current file",
+      "detail": "Run local tests, copy the solution and open the problem page",
+      "type": "process",
+      "command": "node",
+      "args": ["submit.mjs", "${file}"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "LeetCode: copy cases without expected",
+      "detail": "Copy your own inputs for LeetCode's custom testcase",
+      "type": "process",
+      "command": "node",
+      "args": ["submit.mjs", "${file}", "--cases"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+{ "cases": [
+  { "name": "list", "input": [[[1, 4], [2, 3]]], "expected": [2, 3] },
+  { "name": "empty list", "input": [[[1, 4], []]], "expected": [] }
+] }

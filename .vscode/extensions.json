@@ -1,0 +1,8 @@
+{
+  "recommendations": [
+    "golang.go",
+    "ms-vscode.cpptools",
+    "ms-vscode.cmake-tools",
+    "ms-dotnettools.csdevkit"
+  ]
+}

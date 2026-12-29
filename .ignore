@@ -1,0 +1,2 @@
+# Git ignores problems/, but Ctrl+P and search in VS Code should still find it.
+!/problems/
