@@ -20,6 +20,25 @@ private:
     int n;
 };
 
+// Keeps a reference to its constructor argument, as a solution may.
+class Keeper {
+public:
+    Keeper(vector<int>& values) : values(values) {}
+    int size() { return values.size(); }
+    int last() { return values.back(); }
+
+private:
+    vector<int>& values;
+};
+
+TEST_CASE("constructor arguments outlive the object") {
+    lc::Design<Keeper>("selftest-design-reference")
+        .ctor<vector<int>&>()
+        .method("size", &Keeper::size)
+        .method("last", &Keeper::last)
+        .run();
+}
+
 TEST_CASE("runner") {
     lc::run("selftest-tree", &Probe::tree);
     lc::run("selftest-inplace", &Probe::inPlace);

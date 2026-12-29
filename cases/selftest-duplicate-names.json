@@ -1,0 +1,5 @@
+{ "cases": [
+  { "name": "same", "input": [1], "expected": 1 },
+  { "name": "same", "input": [2], "expected": 2 },
+  { "name": "same #2", "input": [3], "expected": 3 }
+] }

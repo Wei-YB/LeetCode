@@ -219,8 +219,10 @@ public:
 
     template <class... A> Design& ctor() {
         make = [](const json& in) {
-            auto args = decodeArgs<A...>(in);
-            return std::apply([](auto&... a) { return make_unique<T>(a...); }, args);
+            // The object may keep references to its arguments, so they are freed after it.
+            auto args = make_shared<tuple<decay_t<A>...>>(decodeArgs<A...>(in));
+            T* obj = std::apply([](auto&... a) { return new T(a...); }, *args);
+            return shared_ptr<T>(obj, [args](T* p) { delete p; });
         };
         return *this;
     }
@@ -252,7 +254,7 @@ public:
                 (hasExpected && c["expected"].size() != ops.size())) {
                 throw runtime_error("ops, args and expected must have the same non-zero length");
             }
-            unique_ptr<T> obj = make(args[0]);
+            shared_ptr<T> obj = make(args[0]);
             json results = json::array({nullptr});
             for (size_t i = 1; i < ops.size(); ++i) {
                 string op = ops[i];
@@ -272,7 +274,7 @@ public:
 
 private:
     string id;
-    function<unique_ptr<T>(const json&)> make;
+    function<shared_ptr<T>(const json&)> make;
     map<string, function<pair<json, json>(T&, const json&, const json*)>> methods;
 };
 

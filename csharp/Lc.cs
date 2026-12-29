@@ -33,9 +33,25 @@ public static class Lc
     public static TheoryData<string> Cases(string id)
     {
         var names = new TheoryData<string>();
-        foreach (var c in Load(id).GetProperty("cases").EnumerateArray())
-            names.Add(c.GetProperty("name").GetString());
+        foreach (var name in NamedCases(Load(id)).Keys) names.Add(name);
         return names;
+    }
+
+    // Cases by name, in file order. A repeated name gets " #2", " #3", ... so that every case runs.
+    static OrderedDictionary<string, JsonElement> NamedCases(JsonElement file)
+    {
+        var cases = file.GetProperty("cases").EnumerateArray().ToArray();
+        var taken = cases.Select(c => c.GetProperty("name").GetString()).ToHashSet();
+        var named = new OrderedDictionary<string, JsonElement>();
+        foreach (var c in cases)
+        {
+            var name = c.GetProperty("name").GetString();
+            var unique = name;
+            for (int n = 2; named.ContainsKey(unique) || (unique != name && taken.Contains(unique)); n++)
+                unique = $"{name} #{n}";
+            named.Add(unique, c);
+        }
+        return named;
     }
 
     /// <summary>Runs one case. If the method returns nothing, its first argument is checked instead.</summary>
@@ -109,7 +125,7 @@ public static class Lc
         var compare = file.TryGetProperty("compare", out var x) ? x.GetString() : "exact";
         if (compare is not ("exact" or "unordered" or "unordered-deep"))
             throw new InvalidDataException($"unknown compare: {compare}");
-        return (file.GetProperty("cases").EnumerateArray().First(c => c.GetProperty("name").GetString() == name), compare);
+        return (NamedCases(file)[name], compare);
     }
 
     // Rethrows the solution's own exception with its original stack trace.

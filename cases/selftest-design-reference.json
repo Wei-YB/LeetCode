@@ -1,0 +1,1 @@
+{ "cases": [ { "name": "keeps a reference", "ops": ["Keeper", "size", "last"], "args": [[[7, 8, 9]], [], []], "expected": [null, 3, 9] } ] }
