@@ -39,6 +39,31 @@ TEST_CASE("constructor arguments outlive the object") {
         .run();
 }
 
+// Helpers may share the name of the method under test.
+class Overloaded {
+public:
+    int same(int x) { return same(x, 0); }
+    int same(int x, int extra) { return x + extra; }
+    void add(int x) { add(x, 1); }
+    void add(int x, int times) { n += x * times; }
+    int get() { return n; }
+    double half() { return n / 2.0; }
+    Overloaded(int start = 0) : n(start) {}
+
+private:
+    int n;
+};
+
+TEST_CASE("overloads") {
+    lc::run<int(int)>("selftest-duplicate-names", &Overloaded::same);
+    lc::Design<Overloaded>("selftest-design")
+        .ctor<int>()
+        .method<void(int)>("add", &Overloaded::add)
+        .method<int()>("get", &Overloaded::get)
+        .method<double()>("half", &Overloaded::half)
+        .run();
+}
+
 TEST_CASE("runner") {
     lc::run("selftest-tree", &Probe::tree);
     lc::run("selftest-inplace", &Probe::inPlace);

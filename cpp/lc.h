@@ -171,8 +171,7 @@ template <class... A> tuple<decay_t<A>...> decodeArgs(const json& in) {
     }(index_sequence_for<A...>{});
 }
 
-// Calls f once per case. If f returns nothing, its first argument is checked instead.
-template <class C, class R, class... A> void run(const string& id, R (C::*f)(A...)) {
+template <class C, class R, class... A> void runCases(const string& id, R (C::*f)(A...)) {
     json file = load(id);
     for (const json& c : file["cases"]) {
         string name = c.at("name");
@@ -212,6 +211,12 @@ template <class C, class R, class... A> void run(const string& id, R (C::*f)(A..
     }
 }
 
+// Calls f once per case. If f returns nothing, its first argument is checked instead.
+// Naming the signature, as in run<int(string)>(...), picks one of several overloads.
+template <class Signature, class C> void run(const string& id, Signature C::*f) {
+    runCases(id, f);
+}
+
 // Replays operation sequences. C++ has no reflection, so methods are registered by name.
 template <class T> class Design {
 public:
@@ -227,19 +232,9 @@ public:
         return *this;
     }
 
-    template <class R, class... A> Design& method(const string& name, R (T::*f)(A...)) {
-        methods[name] = [f](T& obj, const json& in, const json* expected) -> pair<json, json> {
-            auto args = decodeArgs<A...>(in);
-            auto call = [&](auto&... a) -> R { return (obj.*f)(a...); };
-            if constexpr (is_void_v<R>) {
-                std::apply(call, args);
-                return {nullptr, nullptr};
-            } else {
-                using V = decay_t<R>;
-                json got = encode<V>(std::apply(call, args));
-                return {got, expected ? encode<V>(decode<V>(*expected)) : json()};
-            }
-        };
+    // As with run, method<void(int)>(...) picks one of several overloads.
+    template <class Signature> Design& method(const string& name, Signature T::*f) {
+        add(name, f);
         return *this;
     }
 
@@ -273,6 +268,21 @@ public:
     }
 
 private:
+    template <class R, class... A> void add(const string& name, R (T::*f)(A...)) {
+        methods[name] = [f](T& obj, const json& in, const json* expected) -> pair<json, json> {
+            auto args = decodeArgs<A...>(in);
+            auto call = [&](auto&... a) -> R { return (obj.*f)(a...); };
+            if constexpr (is_void_v<R>) {
+                std::apply(call, args);
+                return {nullptr, nullptr};
+            } else {
+                using V = decay_t<R>;
+                json got = encode<V>(std::apply(call, args));
+                return {got, expected ? encode<V>(decode<V>(*expected)) : json()};
+            }
+        };
+    }
+
     string id;
     function<shared_ptr<T>(const json&)> make;
     map<string, function<pair<json, json>(T&, const json&, const json*)>> methods;
