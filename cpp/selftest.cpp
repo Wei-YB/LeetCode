@@ -7,6 +7,8 @@ public:
     TreeNode* tree(TreeNode* root) { return root; }
     void inPlace(vector<char>& s) { s[0] = 'x'; }
     ListNode* second(vector<ListNode*>& lists) { return lists[1]; }
+    vector<double> floats(vector<double>& v) { return v; }
+    vector<vector<double>> floatRows(vector<vector<double>>& v) { return v; }
 };
 
 class Counter {
@@ -68,6 +70,8 @@ TEST_CASE("runner") {
     lc::run("selftest-tree", &Probe::tree);
     lc::run("selftest-inplace", &Probe::inPlace);
     lc::run("selftest-lists", &Probe::second);
+    lc::run("selftest-floats", &Probe::floats);
+    lc::run("selftest-float-rows", &Probe::floatRows);
     lc::Design<Counter>("selftest-design")
         .ctor<int>()
         .method("add", &Counter::add)
@@ -78,7 +82,11 @@ TEST_CASE("runner") {
 
 TEST_CASE("compare") {
     auto a = lc::json::parse("[[1,2],[3]]"), b = lc::json::parse("[[3],[2,1]]");
-    CHECK_FALSE(lc::same(a, b));
-    CHECK_FALSE(lc::same(lc::normalize(a, "unordered"), lc::normalize(b, "unordered")));
-    CHECK(lc::same(lc::normalize(a, "unordered-deep"), lc::normalize(b, "unordered-deep")));
+    CHECK_FALSE(lc::matches(a, b, "exact"));
+    CHECK_FALSE(lc::matches(a, b, "unordered"));
+    CHECK(lc::matches(a, b, "unordered-deep"));
+
+    auto x = lc::json::parse("[[1.0,2.0],[1.0,2.0],[3.0,4.0]]"), y = lc::json::parse("[[1.0,2.0],[3.0,4.0],[3.0,4.0]]");
+    CHECK_FALSE(lc::matches(x, y, "unordered"));
+    CHECK_FALSE(lc::matches(x, y, "unordered-deep"));
 }

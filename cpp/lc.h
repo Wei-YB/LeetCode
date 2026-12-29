@@ -135,6 +135,35 @@ inline bool same(const json& a, const json& b) {
     return a == b;
 }
 
+inline bool hasFloatRows(const json& v) {
+    return v.is_array() && ranges::any_of(v, [](const json& row) {
+        return row.is_array() && (hasFloatRows(row) || ranges::any_of(row, [](const json& x) { return x.is_number_float(); }));
+    });
+}
+
+// Pairs up rows of floats one by one. Sorting is not enough for them: values that differ only
+// within the tolerance can put equal rows in a different order.
+inline bool matchRows(const json& a, const json& b, bool deep) {
+    if (!a.is_array() || !b.is_array()) return same(a, b);
+    if (a.size() != b.size()) return false;
+    vector<bool> used(b.size());
+    for (const json& row : a) {
+        size_t i = 0;
+        while (i < b.size() && (used[i] || !(deep ? matchRows(row, b[i], deep) : same(row, b[i])))) ++i;
+        if (i == b.size()) return false;
+        used[i] = true;
+    }
+    return true;
+}
+
+// Compares two encoded values the way the case file asks for.
+inline bool matches(json got, json want, const string& compare) {
+    got = normalize(std::move(got), compare);
+    want = normalize(std::move(want), compare);
+    if (same(got, want)) return true;
+    return compare != "exact" && hasFloatRows(got) && matchRows(got, want, compare == "unordered-deep");
+}
+
 inline string show(const json& v) {
     string s = v.dump();
     return s.size() > 300 ? s.substr(0, 300) + "..." : s;
@@ -206,7 +235,7 @@ template <class C, class R, class... A> void runCases(const string& id, R (C::*f
             FAIL_CHECK(pending(id, lines, got));
             continue;
         }
-        bool ok = same(normalize(got, file["compare"]), normalize(want, file["compare"]));
+        bool ok = matches(got, want, file["compare"]);
         CHECK_MESSAGE(ok, "\ninput: ", show(c["input"]), "\n  got: ", show(got), "\n want: ", show(want));
     }
 }
@@ -258,7 +287,7 @@ public:
                 auto [got, want] = it->second(*obj, args[i], hasExpected ? &c["expected"][i] : nullptr);
                 results.push_back(got);
                 if (!hasExpected) continue;
-                bool ok = same(normalize(got, file["compare"]), normalize(want, file["compare"]));
+                bool ok = matches(got, want, file["compare"]);
                 CHECK_MESSAGE(ok, "\nstep ", i, ": ", op, show(args[i]), "\n  got: ", show(got),
                               "\n want: ", show(want));
                 if (!ok) break;

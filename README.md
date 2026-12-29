@@ -65,7 +65,7 @@ From the command line:
 node submit.mjs go/p0001_two_sum/solution.go
 ```
 
-Add `--force` to submit even though the local tests fail. The script never logs in to LeetCode or touches your account.
+Tests that run longer than 30 seconds are stopped. Add `--force` to submit even though the local tests fail. The script never logs in to LeetCode or touches your account.
 
 ## Add your own cases
 

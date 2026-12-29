@@ -22,6 +22,13 @@ public class Tests
     public void Lists(string name) => Lc.Run("selftest-lists", name, (ListNode[] lists) => lists[1]);
 
     [Fact]
+    public void UnorderedFloats()
+    {
+        Lc.Run("selftest-floats", "within tolerance", (double[] v) => v);
+        Lc.Run("selftest-float-rows", "within tolerance", (double[][] v) => v);
+    }
+
+    [Fact]
     public void Design() => Lc.RunDesign<Counter>("selftest-design", "counter");
 
     [Fact]
@@ -38,8 +45,13 @@ public class Tests
     {
         List<object> a = [new List<object> { 1L, 2L }, new List<object> { 3L }];
         List<object> b = [new List<object> { 3L }, new List<object> { 2L, 1L }];
-        Assert.False(Lc.Same(a, b));
-        Assert.False(Lc.Same(Lc.Normalize(a, "unordered"), Lc.Normalize(b, "unordered")));
-        Assert.True(Lc.Same(Lc.Normalize(a, "unordered-deep"), Lc.Normalize(b, "unordered-deep")));
+        Assert.False(Lc.Matches(a, b, "exact"));
+        Assert.False(Lc.Matches(a, b, "unordered"));
+        Assert.True(Lc.Matches(a, b, "unordered-deep"));
+
+        List<object> x = [new List<object> { 1.0, 2.0 }, new List<object> { 1.0, 2.0 }, new List<object> { 3.0, 4.0 }];
+        List<object> y = [new List<object> { 1.0, 2.0 }, new List<object> { 3.0, 4.0 }, new List<object> { 3.0, 4.0 }];
+        Assert.False(Lc.Matches(x, y, "unordered"));
+        Assert.False(Lc.Matches(x, y, "unordered-deep"));
     }
 }

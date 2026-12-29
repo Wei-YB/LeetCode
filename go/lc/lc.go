@@ -3,13 +3,14 @@ package lc
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"math"
 	"os"
 	"path/filepath"
 	"reflect"
-	"sort"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -85,7 +86,7 @@ func Run(t *testing.T, id string, fn any) {
 				pending(t, id, lines, gotV)
 			}
 			wantV := encode(decode(t, parse(t, c.Expected), typ))
-			if !same(normalize(gotV, f.Compare), normalize(wantV, f.Compare)) {
+			if !matches(gotV, wantV, f.Compare) {
 				t.Errorf("\ninput: %s\n  got: %s\n want: %s", show(c.Input), show(gotV), show(wantV))
 			}
 		})
@@ -141,7 +142,7 @@ func RunDesign(t *testing.T, id string, ctor any) {
 					continue
 				}
 				wantV := encode(decode(t, want[i], m.Type().Out(0)))
-				if !same(normalize(gotV, f.Compare), normalize(wantV, f.Compare)) {
+				if !matches(gotV, wantV, f.Compare) {
 					t.Fatalf("step %d: %s(%s)\n  got: %s\n want: %s", i, op, show(c.Args[i]), show(gotV), show(wantV))
 				}
 			}
@@ -367,27 +368,86 @@ func encode(v reflect.Value) any {
 	panic(fmt.Sprintf("lc: unsupported type %v", v.Type()))
 }
 
-func normalize(v any, compare string) any {
+// matches compares two encoded values the way the case file asks for.
+func matches(got, want any, compare string) bool {
+	if compare != "unordered" && compare != "unordered-deep" {
+		return same(got, want)
+	}
+	deep := compare == "unordered-deep"
+	got, want = normalize(got, deep), normalize(want, deep)
+	return same(got, want) || (hasFloatRows(got) && matchRows(got, want, deep))
+}
+
+func normalize(v any, deep bool) any {
 	items, ok := v.([]any)
-	if !ok || (compare != "unordered" && compare != "unordered-deep") {
+	if !ok {
 		return v
 	}
-	out := make([]any, len(items))
-	keys := make(map[int]string, len(items))
-	order := make([]int, len(items))
-	for i, x := range items {
-		if compare == "unordered-deep" {
-			x = normalize(x, compare)
+	out := slices.Clone(items)
+	if deep {
+		for i, x := range out {
+			out[i] = normalize(x, deep)
 		}
-		items[i] = x
-		keys[i] = fmt.Sprintf("%#v", x)
-		order[i] = i
 	}
-	sort.Slice(order, func(a, b int) bool { return keys[order[a]] < keys[order[b]] })
-	for i, j := range order {
-		out[i] = items[j]
-	}
+	slices.SortFunc(out, order)
 	return out
+}
+
+// order sorts numbers by value and lists element by element.
+func order(a, b any) int {
+	switch x := a.(type) {
+	case []any:
+		if y, ok := b.([]any); ok {
+			return slices.CompareFunc(x, y, order)
+		}
+	case int64:
+		if y, ok := b.(int64); ok {
+			return cmp.Compare(x, y)
+		}
+	case float64:
+		if y, ok := b.(float64); ok {
+			return cmp.Compare(x, y)
+		}
+	}
+	return cmp.Compare(fmt.Sprint(a), fmt.Sprint(b))
+}
+
+func hasFloatRows(v any) bool {
+	items, _ := v.([]any)
+	return slices.ContainsFunc(items, func(row any) bool {
+		cells, ok := row.([]any)
+		return ok && (hasFloatRows(row) || slices.ContainsFunc(cells, func(x any) bool {
+			_, isFloat := x.(float64)
+			return isFloat
+		}))
+	})
+}
+
+// matchRows pairs up rows of floats one by one. Sorting is not enough for them: values that
+// differ only within the tolerance can put equal rows in a different order.
+func matchRows(a, b any, deep bool) bool {
+	x, okX := a.([]any)
+	y, okY := b.([]any)
+	if !okX || !okY {
+		return same(a, b)
+	}
+	if len(x) != len(y) {
+		return false
+	}
+	left := slices.Clone(y)
+	for _, row := range x {
+		i := slices.IndexFunc(left, func(other any) bool {
+			if deep {
+				return matchRows(row, other, deep)
+			}
+			return same(row, other)
+		})
+		if i < 0 {
+			return false
+		}
+		left = slices.Delete(left, i, i+1)
+	}
+	return true
 }
 
 func same(a, b any) bool {
