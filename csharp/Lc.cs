@@ -68,7 +68,7 @@ public static class Lc
         if (!c.TryGetProperty("expected", out var expected))
             Assert.Fail(Pending(id, input.EnumerateArray().Select(x => x.GetRawText()), got));
         var want = Encode(Decode(expected, type), type);
-        if (!Same(Normalize(got, compare), Normalize(want, compare)))
+        if (!Matches(got, want, compare))
             Assert.Fail($"\ninput: {Show(input)}\n  got: {Show(got)}\n want: {Show(want)}");
     }
 
@@ -102,7 +102,7 @@ public static class Lc
             results.Add(got);
             if (!hasExpected) continue;
             var want = Encode(Decode(expected[i], method.ReturnType), method.ReturnType);
-            if (!Same(Normalize(got, compare), Normalize(want, compare)))
+            if (!Matches(got, want, compare))
                 Assert.Fail($"\nstep {i}: {ops[i]}{Show(args[i])}\n  got: {Show(got)}\n want: {Show(want)}");
         }
         if (!hasExpected)
@@ -234,14 +234,53 @@ public static class Lc
         };
     }
 
-    internal static object Normalize(object v, string compare)
+    // Compares two encoded values the way the case file asks for.
+    internal static bool Matches(object got, object want, string compare)
     {
-        if (v is not List<object> items || compare == "exact") return v;
-        if (compare == "unordered-deep") items = items.Select(x => Normalize(x, compare)).ToList();
-        return items.OrderBy(x => JsonSerializer.Serialize(x), StringComparer.Ordinal).ToList();
+        if (compare == "exact") return Same(got, want);
+        bool deep = compare == "unordered-deep";
+        got = Normalize(got, deep);
+        want = Normalize(want, deep);
+        return Same(got, want) || (HasFloatRows(got) && MatchRows(got, want, deep));
     }
 
-    internal static bool Same(object a, object b) => (a, b) switch
+    static object Normalize(object v, bool deep) =>
+        v is List<object> items
+            ? items.Select(x => deep ? Normalize(x, deep) : x).Order(Comparer<object>.Create(Order)).ToList()
+            : v;
+
+    // Sorts numbers by value and lists element by element.
+    static int Order(object a, object b)
+    {
+        if (a is List<object> x && b is List<object> y)
+        {
+            for (int i = 0; i < x.Count && i < y.Count; i++)
+                if (Order(x[i], y[i]) is var c and not 0) return c;
+            return x.Count.CompareTo(y.Count);
+        }
+        return a is string s && b is string t ? string.CompareOrdinal(s, t) : Comparer<object>.Default.Compare(a, b);
+    }
+
+    static bool HasFloatRows(object v) =>
+        v is List<object> rows && rows.Any(row => row is List<object> cells && (HasFloatRows(row) || cells.Any(x => x is double)));
+
+    // Pairs up rows of floats one by one. Sorting is not enough for them: values that differ only
+    // within the tolerance can put equal rows in a different order.
+    static bool MatchRows(object a, object b, bool deep)
+    {
+        if (a is not List<object> x || b is not List<object> y) return Same(a, b);
+        if (x.Count != y.Count) return false;
+        var left = new List<object>(y);
+        foreach (var row in x)
+        {
+            int i = left.FindIndex(other => deep ? MatchRows(row, other, deep) : Same(row, other));
+            if (i < 0) return false;
+            left.RemoveAt(i);
+        }
+        return true;
+    }
+
+    static bool Same(object a, object b) => (a, b) switch
     {
         (List<object> x, List<object> y) => x.Count == y.Count && x.Zip(y).All(p => Same(p.First, p.Second)),
         (double x, double y) => x == y || Math.Abs(x - y) <= 1e-5,

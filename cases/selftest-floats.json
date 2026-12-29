@@ -1,0 +1,3 @@
+{ "compare": "unordered", "cases": [
+  { "name": "within tolerance", "input": [[19.999999, 9.999999]], "expected": [10.0, 20.0] }
+] }

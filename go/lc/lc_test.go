@@ -16,6 +16,11 @@ func TestLists(t *testing.T) {
 	Run(t, "selftest-lists", func(lists []*ListNode) *ListNode { return lists[1] })
 }
 
+func TestUnorderedFloats(t *testing.T) {
+	Run(t, "selftest-floats", func(v []float64) []float64 { return v })
+	Run(t, "selftest-float-rows", func(v [][]float64) [][]float64 { return v })
+}
+
 type counter struct{ n int }
 
 func newCounter(start int) counter { return counter{start} }
@@ -29,10 +34,15 @@ func TestDesign(t *testing.T) { RunDesign(t, "selftest-design", newCounter) }
 func TestSame(t *testing.T) {
 	a := []any{[]any{int64(1), int64(2)}, []any{int64(3)}}
 	b := []any{[]any{int64(3)}, []any{int64(2), int64(1)}}
-	if same(a, b) || same(normalize(a, "unordered"), normalize(b, "unordered")) {
+	if matches(a, b, "exact") || matches(a, b, "unordered") {
 		t.Error("different values compared equal")
 	}
-	if !same(normalize(a, "unordered-deep"), normalize(b, "unordered-deep")) {
+	if !matches(a, b, "unordered-deep") {
 		t.Error("unordered-deep should ignore order at every level")
+	}
+	x := []any{[]any{1.0, 2.0}, []any{1.0, 2.0}, []any{3.0, 4.0}}
+	y := []any{[]any{1.0, 2.0}, []any{3.0, 4.0}, []any{3.0, 4.0}}
+	if matches(x, y, "unordered") || matches(x, y, "unordered-deep") {
+		t.Error("rows must match one to one")
 	}
 }

@@ -3,12 +3,13 @@
 // Runs the local tests, copies the code LeetCode needs and opens the problem page.
 // --cases copies the inputs that have no expected value yet, for LeetCode's custom testcase.
 // It never logs in: pasting and pressing Submit stay with you.
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = dirname(fileURLToPath(import.meta.url));
+const TEST_LIMIT_SECONDS = 30;
 const TEST_MARKER = "// ---- test ----";
 const LANGUAGES = {
   go: { label: "Go", strip: /^package .*$/m },
@@ -19,14 +20,14 @@ const LANGUAGES = {
 class UserError extends Error {}
 
 try {
-  main(process.argv.slice(2));
+  await main(process.argv.slice(2));
 } catch (e) {
   if (!(e instanceof UserError)) throw e;
   console.error(`\n${e.message}`);
   process.exitCode = 1;
 }
 
-function main(argv) {
+async function main(argv) {
   const flags = argv.filter((a) => a.startsWith("--"));
   const [target, ...extra] = argv.filter((a) => !a.startsWith("--"));
   if (!target || extra.length || flags.some((f) => !["--force", "--cases", "--dry-run"].includes(f))) {
@@ -36,7 +37,7 @@ function main(argv) {
   if (flags.includes("--cases")) return copyCases(target, dryRun);
 
   const problem = findProblem(target);
-  if (!flags.includes("--force") && !runTests(problem)) {
+  if (!flags.includes("--force") && !(await runTests(problem))) {
     throw new UserError("Local tests failed, so nothing was copied. Add --force to submit anyway.");
   }
   const code = extractCode(problem);
@@ -63,26 +64,53 @@ function findProblem(target) {
   return { lang, path, name, id, suffix, url: `https://leetcode.com/problems/${slug}/` };
 }
 
-function runTests({ lang, name, id, suffix }) {
-  const run = (command, args, cwd = root) => {
-    const result = spawnSync(command, args, { cwd, stdio: "inherit" });
-    if (result.error) throw new UserError(`Could not run ${command}: ${result.error.message}`);
-    return result.status === 0;
-  };
+async function runTests({ lang, name, id, suffix }) {
   const cpp = join(root, "cpp");
   const cmake = "C:/msys64/ucrt64/bin/cmake.exe";
+  // Building has no time limit; running the solution does.
   switch (lang) {
     case "go":
-      return run("go", ["test", `./go/${name}`]);
+      return run("go", ["test", "-timeout", `${TEST_LIMIT_SECONDS}s`, `./go/${name}`]);
     case "cpp":
       return (
-        run(cmake, ["--preset", "default", "--log-level=WARNING"], cpp) &&
-        run(cmake, ["--build", "--preset", "default", "--target", name], cpp) &&
-        run(join(cpp, "build", `${name}.exe`), [], cpp)
+        (await run(cmake, ["--preset", "default", "--log-level=WARNING"], { cwd: cpp })) &&
+        (await run(cmake, ["--build", "--preset", "default", "--target", name], { cwd: cpp })) &&
+        (await run(join(cpp, "build", `${name}.exe`), [], { cwd: cpp, limited: true }))
       );
     case "csharp":
-      return run("dotnet", ["test", "csharp", "--filter", `FullyQualifiedName~P${id}${suffix}.`]);
+      return (
+        (await run("dotnet", ["build", "csharp", "--nologo", "-v", "quiet"])) &&
+        (await run("dotnet", ["test", "csharp", "--no-build", "--filter", `FullyQualifiedName~P${id}${suffix}.`], {
+          limited: true,
+        }))
+      );
   }
+}
+
+// Resolves to whether the command succeeded. A limited command that runs too long is stopped
+// together with every process it started.
+function run(command, args, { cwd = root, limited = false } = {}) {
+  return new Promise((done, failed) => {
+    const child = spawn(command, args, { cwd, stdio: "inherit" });
+    let stopped = false;
+    const timer = setTimeout(() => {
+      stopped = true;
+      spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"]);
+    }, TEST_LIMIT_SECONDS * 1000);
+    if (!limited) clearTimeout(timer);
+    child.on("error", (e) => {
+      clearTimeout(timer);
+      failed(new UserError(`Could not run ${command}: ${e.message}`));
+    });
+    child.on("exit", (code) => {
+      clearTimeout(timer);
+      if (stopped) {
+        failed(new UserError(`Stopped after ${TEST_LIMIT_SECONDS} seconds, so nothing was copied. Is there an endless loop?`));
+      } else {
+        done(code === 0);
+      }
+    });
+  });
 }
 
 function extractCode({ lang, path }) {
