@@ -147,16 +147,30 @@ function cppFile() {
     body = `FAIL("${manualNote}");`;
   } else if (isDesign) {
     const params = code.match(new RegExp(`^\\s*${meta.classname}\\(([^)]*)\\)`, "m"))?.[1] ?? "";
-    const types = splitParams(params).map((p) => p.replace(/\w+$/, "").trim());
-    const methods = meta.methods.map((m) => `\n        .method("${m.name}", &${meta.classname}::${m.name})`).join("");
+    const types = splitParams(params).map(cppType);
+    const methods = meta.methods
+      .map((m) => `\n        .method<${cppSignature(code, m.name)}>("${m.name}", &${meta.classname}::${m.name})`)
+      .join("");
     body = `lc::Design<${meta.classname}>("${id}")\n        .ctor<${types.join(", ")}>()${methods}\n        .run();`;
   } else {
-    body = `lc::run("${id}", &Solution::${meta.name});`;
+    body = `lc::run<${cppSignature(code, meta.name)}>("${id}", &Solution::${meta.name});`;
   }
   return [
     `cpp/${file}${suffix}.cpp`,
     `#include "lc.h"\n\n// ${url}\n\n${code}\n\n// ---- test ----\n\nTEST_CASE("${id} ${name}${suffix}") {\n    ${body}\n}\n`,
   ];
+}
+
+// "vector<int>& nums" -> "vector<int>&"
+function cppType(param) {
+  return param.replace(/\w+$/, "").trim();
+}
+
+// The signature is spelled out so that a solution may add overloads of the same name.
+function cppSignature(code, method) {
+  const m = code.match(new RegExp(`^\\s*(\\S.*?)\\s*\\b${method}\\(([^)]*)\\)`, "m"));
+  if (!m) fail(`Cannot find ${method} in LeetCode's C++ signature.`);
+  return `${m[1]}(${splitParams(m[2]).map(cppType).join(", ")})`;
 }
 
 function splitParams(text) {
@@ -191,7 +205,7 @@ function csFile() {
   } else {
     const call = isDesign
       ? `Lc.RunDesign<${meta.classname}>("${id}", name)`
-      : `Lc.Run("${id}", name, new Solution().${pascal(meta.name)})`;
+      : `Lc.Run("${id}", name, ${csLambda(code, pascal(meta.name))})`;
     test =
       `    public static TheoryData<string> Cases => Lc.Cases("${id}");\n\n` +
       `    [Theory, MemberData(nameof(Cases))]\n    public void Run(string name) => ${call};\n`;
@@ -200,6 +214,14 @@ function csFile() {
     `csharp/${file}${suffix}.cs`,
     `namespace P${id}${suffix};\n\n// ${url}\n\n${code}\n\n// ---- test ----\n\npublic class Tests\n{\n${test}}\n`,
   ];
+}
+
+// A lambda rather than a method group, so that a solution may add overloads of the same name.
+function csLambda(code, method) {
+  const params = code.match(new RegExp(`\\b${method}\\(([^)]*)\\)`))?.[1];
+  if (params === undefined) fail(`Cannot find ${method} in LeetCode's C# signature.`);
+  const names = splitParams(params).map((p) => p.match(/@?\w+$/)[0]);
+  return `(${params}) => new Solution().${method}(${names.join(", ")})`;
 }
 
 function casesFile() {
