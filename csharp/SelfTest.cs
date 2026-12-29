@@ -25,6 +25,15 @@ public class Tests
     public void Design() => Lc.RunDesign<Counter>("selftest-design", "counter");
 
     [Fact]
+    public void DuplicateNamesRunEveryCase()
+    {
+        var seen = new List<int>();
+        foreach (string name in Lc.Cases("selftest-duplicate-names"))
+            Lc.Run("selftest-duplicate-names", name, (int x) => { seen.Add(x); return x; });
+        Assert.Equal([1, 2, 3], seen);
+    }
+
+    [Fact]
     public void Compare()
     {
         List<object> a = [new List<object> { 1L, 2L }, new List<object> { 3L }];
