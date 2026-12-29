@@ -1,0 +1,25 @@
+{
+  // Interview practice: no AI completions in this repo.
+  "editor.inlineSuggest.enabled": false,
+  "chat.disableAIFeatures": true,
+
+  // Problem statements open as a rendered page instead of source.
+  "workbench.editorAssociations": { "**/problems/*.md": "vscode.markdown.preview.editor" },
+
+  "go.testFlags": ["-v"],
+
+  "cmake.sourceDirectory": "${workspaceFolder}/cpp",
+  "cmake.useCMakePresets": "always",
+  "cmake.cmakePath": "C:/msys64/ucrt64/bin/cmake.exe",
+
+  // Hides the editor's Run button: it compiles one file without the test runner. Use F5.
+  "C_Cpp.debugShortcut": false,
+
+  // Set here rather than taken from CMake, so the editor works before the first build.
+  // Keep in step with cpp/CMakeLists.txt.
+  "C_Cpp.default.compilerPath": "C:/msys64/ucrt64/bin/g++.exe",
+  "C_Cpp.default.intelliSenseMode": "windows-gcc-x64",
+  "C_Cpp.default.cppStandard": "c++23",
+  "C_Cpp.default.includePath": ["${workspaceFolder}/cpp", "${workspaceFolder}/cpp/build/include"],
+  "C_Cpp.default.defines": ["_GLIBCXX_DEBUG", "LC_CASES_DIR=\"cases\""]
+}

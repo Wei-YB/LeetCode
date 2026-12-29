@@ -1,0 +1,1 @@
+{ "cases": [ { "name": "counter", "ops": ["Counter", "add", "get", "half"], "args": [[2], [3], [], []], "expected": [null, null, 5, 2.5] } ] }

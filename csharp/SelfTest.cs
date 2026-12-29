@@ -1,0 +1,36 @@
+namespace SelfTest;
+
+// These use cases/selftest-*.json to check the runner itself.
+
+public class Counter(int start)
+{
+    int n = start;
+    public void Add(int x) => n += x;
+    public int Get() => n;
+    public double Half() => n / 2.0;
+}
+
+public class Tests
+{
+    [Theory, InlineData("full"), InlineData("gaps"), InlineData("empty")]
+    public void Tree(string name) => Lc.Run("selftest-tree", name, (TreeNode root) => root);
+
+    [Fact]
+    public void InPlaceChars() => Lc.Run("selftest-inplace", "chars", (char[] s) => { s[0] = 'x'; });
+
+    [Theory, InlineData("list"), InlineData("empty list")]
+    public void Lists(string name) => Lc.Run("selftest-lists", name, (ListNode[] lists) => lists[1]);
+
+    [Fact]
+    public void Design() => Lc.RunDesign<Counter>("selftest-design", "counter");
+
+    [Fact]
+    public void Compare()
+    {
+        List<object> a = [new List<object> { 1L, 2L }, new List<object> { 3L }];
+        List<object> b = [new List<object> { 3L }, new List<object> { 2L, 1L }];
+        Assert.False(Lc.Same(a, b));
+        Assert.False(Lc.Same(Lc.Normalize(a, "unordered"), Lc.Normalize(b, "unordered")));
+        Assert.True(Lc.Same(Lc.Normalize(a, "unordered-deep"), Lc.Normalize(b, "unordered-deep")));
+    }
+}
