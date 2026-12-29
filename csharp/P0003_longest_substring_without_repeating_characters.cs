@@ -4,7 +4,24 @@ namespace P0003;
 
 public class Solution {
     public int LengthOfLongestSubstring(string s) {
-        throw new NotImplementedException();
+        int start = 0;
+        int maxLen = -1;
+        HashSet<char> set = new();
+        for (int i = 0; i < s.Length; ++i)
+        {
+            if ( set.Contains(s[i]))
+            {
+                maxLen = Math.Max(maxLen, i - start);
+                while (set.Contains(s[i]))
+                {
+                    set.Remove(s[start ++]);
+                }
+            }
+            set.Add(s[i]);
+        }
+
+        maxLen = Math.Max(maxLen, s.Length - start);
+        return maxLen;
     }
 }
 
