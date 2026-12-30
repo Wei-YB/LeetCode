@@ -1,0 +1,15 @@
+{
+  "compare": "exact",
+  "cases": [
+    {
+      "name": "example 1",
+      "input": ["babad"],
+      "expected": "bab"
+    },
+    {
+      "name": "example 2",
+      "input": ["cbbd"],
+      "expected": "bb"
+    }
+  ]
+}
